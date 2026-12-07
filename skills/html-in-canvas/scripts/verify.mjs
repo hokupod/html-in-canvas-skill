@@ -96,8 +96,6 @@ const REPORT = `(() => {
   const HC = self.HTMLCanvasElement?.prototype || {};
   const canvases = [...document.querySelectorAll("canvas")];
   const drawableCanvases = canvases.filter((c) => c.getAttribute("content") === "drawable");
-  const orphanDrawables = [...document.querySelectorAll("[drawable]")]
-    .filter((el) => el.parentElement?.closest("canvas")?.getAttribute("content") !== "drawable").length;
   // Every interactive control (or the drawable itself if it has none) must receive pointer events at its center.
   const FOCUSABLE = "a[href],button,input,select,textarea,summary,[tabindex],[contenteditable]";
   const name = (el) => el.id ? "#" + el.id : el.tagName.toLowerCase() + (el.name ? "[name=" + el.name + "]" : "");
@@ -127,7 +125,13 @@ const REPORT = `(() => {
     drawableCanvases: drawableCanvases.length,
     canvasesWithDrawableChildrenButNoContentAttr: canvases.filter(
       (c) => c.getAttribute("content") !== "drawable" && c.querySelector("[drawable]")).length,
-    orphanDrawables,
+    // The page lifted its drawables out of the canvas (its own fallback path), so the native API
+    // was not exercised. Drawables still inside a canvas without content="drawable" are a mistake, not this.
+    fellBack: drawableCanvases.length === 0 && !!document.querySelector("[drawable]") && !document.querySelector("canvas [drawable]"),
+    // With a live drawable canvas, a [drawable] outside it is misplaced and renders as plain DOM.
+    misplacedDrawables: drawableCanvases.length
+      ? [...document.querySelectorAll("[drawable]")].filter((el) => !el.parentElement?.closest("canvas")).length
+      : 0,
     legacyLayoutsubtreeInDom: document.querySelectorAll("[layoutsubtree]").length,
     ...window.__hic,
   };
@@ -190,6 +194,7 @@ async function main() {
     "--enable-unsafe-swiftshader",
     "--allow-file-access-from-files",
     ...(flag("--headed") ? [] : ["--headless=new"]),
+    ...(process.env.HIC_CHROME_FLAGS || "").split(/\s+/).filter(Boolean),
     "about:blank",
   ];
   const chrome = spawn(findChrome(), chromeArgs, { stdio: "ignore" });
@@ -266,7 +271,7 @@ async function main() {
       ...(report.legacyLayoutsubtreeInDom ? ["`layoutsubtree` attribute in DOM (legacy, ignored)"] : []),
       ...(unsupported && report.drawableCanvases ? ["<canvas content=\"drawable\"> still in DOM without support: its children are invisible (no fallback)"] : []),
       ...(report.canvasesWithDrawableChildrenButNoContentAttr ? ["canvas has [drawable] children but no content=\"drawable\""] : []),
-      ...(!unsupported && report.orphanDrawables ? [`${report.orphanDrawables} [drawable] element(s) not a child of <canvas content="drawable">`] : []),
+      ...(report.misplacedDrawables ? [`${report.misplacedDrawables} [drawable] element(s) outside any <canvas content="drawable">`] : []),
       ...(!unsupported && report.notHitTestable.length ? [`control not hit-testable at its center (missing updateElementGeometry, misplaced, or covered): ${report.notHitTestable.join(", ")}`] : []),
       ...(!unsupported && blankCanvases.length ? [`canvas looks blank in the screenshot: ${blankCanvases.join(", ")}`] : []),
       ...(!unsupported && report.drawableCanvases && totalCalls === 0 ? ["no drawElementImage/texElementSubImage2D/drawElementImageToTexture call happened"] : []),

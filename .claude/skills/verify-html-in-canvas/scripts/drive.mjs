@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Drive an HTML-in-Canvas page with real CDP input and record evidence.
 // Usage: node drive.mjs <file-or-url> --out DIR [--dpr N] [--unsupported] -- <step>...
+// Env: CHROME_PATH, HIC_CHROME_FLAGS (extra Chrome flags, as for verify.mjs).
 // Steps: click <selector> | type <text> | key <Key> | wait <ms> | expect <js-expr> | shot <name> | aria <name>
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -29,6 +30,8 @@ const chromePath = [process.env.CHROME_PATH, "/Applications/Google Chrome.app/Co
 const REMOVE = `(() => {
   delete CanvasRenderingContext2D.prototype.drawElementImage;
   delete HTMLCanvasElement.prototype.requestPaint;
+  delete HTMLCanvasElement.prototype.onpaint;
+  if (self.OffscreenCanvasRenderingContext2D) delete OffscreenCanvasRenderingContext2D.prototype.drawElementImage;
   for (const C of [self.WebGLRenderingContext, self.WebGL2RenderingContext]) if (C) delete C.prototype.texElementSubImage2D;
   if (self.GPUQueue) delete GPUQueue.prototype.drawElementImageToTexture;
 })();`;
@@ -38,7 +41,9 @@ const profile = mkdtempSync(join(tmpdir(), "hic-drive-"));
 const chrome = spawn(chromePath, [
   `--user-data-dir=${profile}`, "--remote-debugging-port=0", "--no-first-run", "--no-default-browser-check",
   "--headless=new", "--window-size=1280,900", `--force-device-scale-factor=${dpr}`,
-  "--enable-unsafe-swiftshader", "--allow-file-access-from-files", "about:blank",
+  "--enable-unsafe-swiftshader", "--allow-file-access-from-files",
+  ...(process.env.HIC_CHROME_FLAGS || "").split(/\s+/).filter(Boolean),
+  "about:blank",
 ], { stdio: "ignore" });
 
 const log = { url, dpr, mode: unsupported ? "unsupported-simulated" : "native", steps: [], exceptions: [] };
@@ -94,8 +99,13 @@ try {
       } else if (cmd === "type") {
         await s("Input.insertText", { text: arg });
       } else if (cmd === "key") {
-        await s("Input.dispatchKeyEvent", { type: "keyDown", key: arg, code: arg });
-        await s("Input.dispatchKeyEvent", { type: "keyUp", key: arg, code: arg });
+        // Chrome runs editing commands (caret moves, Enter, Backspace) only with a virtual key code.
+        const vk = { Backspace: 8, Tab: 9, Enter: 13, Escape: 27, Space: 32, End: 35, Home: 36,
+          ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, Delete: 46 }[arg];
+        if (vk === undefined) throw new Error(`unsupported key ${arg}; use type for text`);
+        const ev = { key: arg, code: arg, windowsVirtualKeyCode: vk, nativeVirtualKeyCode: vk };
+        await s("Input.dispatchKeyEvent", { type: "rawKeyDown", ...ev });
+        await s("Input.dispatchKeyEvent", { type: "keyUp", ...ev });
       } else if (cmd === "wait") {
         await sleep(Number(arg));
       } else if (cmd === "expect") {

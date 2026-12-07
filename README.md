@@ -35,3 +35,5 @@ lefthook install
 ```
 
 `tools/privacy/check.py` scans the staged blobs on commit and every pushed tree and commit on push. Bearer runs its SAST and secrets rules; the script adds checks for literal e-mail addresses, home and temp paths, and commit author/committer e-mails, which must be GitHub noreply addresses. Bearer downloads its rule set on each run, so the hooks need network access.
+
+CI (`.github/workflows/ci.yml`) reruns the same gate over every push to `main` and every pull request range with a checksum-pinned Bearer, and runs the checker regression (`.claude/skills/verify-html-in-canvas/scripts/check-all.sh`) on the runner's Chrome. Hooks can be skipped with `--no-verify`; CI is the gate that holds.
