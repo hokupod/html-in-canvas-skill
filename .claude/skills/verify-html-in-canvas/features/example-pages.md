@@ -30,5 +30,5 @@ Preconditions:
 
 - `type` inserts at the caret. Clicking an input puts the caret where the click landed, so press `End` first. `key` accepts only the editing keys listed in SKILL.md, because Chrome ignores caret keys sent without a virtual key code.
 - WebGL repaints every frame. Two screenshots differ even with no input, so don't diff them.
-- WebGPU in headless Chrome uses SwiftShader through `--enable-unsafe-swiftshader`, which the helpers pass. On Linux it also needs the flags in `.github/workflows/ci.yml` (`HIC_CHROME_FLAGS`); without them there is no adapter, the page falls back, and only the `#stage` expect notices. Real-GPU behavior is unverified here.
+- WebGPU in headless Chrome uses SwiftShader through `--enable-unsafe-swiftshader`, which the helpers pass. On Linux, prefix the commands with the `HIC_CHROME_FLAGS="..."` value from `.github/workflows/ci.yml`, which drive.mjs reads. Without it there is no adapter, the page falls back, and only the `#stage` expect notices. Real-GPU behavior is unverified here.
 - `--unsupported` removes the APIs before page scripts run. It doesn't emulate Firefox or Safari layout.

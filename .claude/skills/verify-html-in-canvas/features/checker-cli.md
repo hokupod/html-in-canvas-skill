@@ -13,7 +13,7 @@
 
 ## How to get to it (user POV)
 
-- `node skills/html-in-canvas/scripts/verify.mjs <page> --out <dir> [--dpr 2] [--unsupported] [--wait MS] [--headed] [--chrome PATH]`, as SKILL.md's Verify section tells the agent. `CHROME_PATH` and `HIC_CHROME_FLAGS` are read from the environment.
+- `node skills/html-in-canvas/scripts/verify.mjs <page> --out <dir> [--dpr 2] [--unsupported] [--wait MS] [--headed] [--chrome PATH]`. The plugin's SKILL.md Verify section shows the agent `--out`, `--dpr 2`, and `--unsupported`; the rest are in the usage line of verify.mjs. `CHROME_PATH` and `HIC_CHROME_FLAGS` are read from the environment.
 
 ## Driving it with check-all.sh
 
@@ -30,6 +30,6 @@ Preconditions:
 
 - `chk-blank` has no committed fixture yet. It was proven once by hand with a page whose texture was allocated too small. Add a fixture before changing the blank detector.
 - The blank check compares the pixels in the canvas region. A canvas that draws only a flat fill counts as blank.
-- The fixtures need the native 2D/WebGL API. If one falls back, `check-all.sh` reports it as "not tested", not as rejected. Run doctor.
+- The fixtures need the native 2D/WebGL API. If one falls back, `check-all.sh` prints a `FAIL ... not tested` line instead of "rejected" and exits 1, with or without `HIC_REQUIRE_NATIVE`. Run doctor.
 - The checker doesn't type or click. Pair it with `drive.mjs` for interaction.
-- Without `HIC_REQUIRE_NATIVE=1`, a machine lacking an API (Linux without the WebGPU flags) still exits 0, with "fell back: the native API was NOT exercised" on those lines. Read the lines, not just the exit code.
+- Without `HIC_REQUIRE_NATIVE=1`, a machine lacking only WebGPU (Linux without the flags) still exits 0, with "fell back: the native API was NOT exercised" on the WebGPU lines. Read the lines, not just the exit code. Missing 2D or WebGL instead fails the fixtures as "not tested".

@@ -20,7 +20,7 @@ Preconditions:
 - `$RUN` is set and exists: `mkdir -p "$RUN"`.
 
 - **Validate.** Run `claude plugin validate .`. It prints `✔ Validation passed` and no `⚠` lines.
-- **Load.** Run `claude -p --plugin-dir . --output-format stream-json --verbose "Reply with just: ok" > $RUN/load.jsonl`. The `init` event's `plugins` contains `html-in-canvas` with the version from `.claude-plugin/plugin.json`, and `skills` contains `html-in-canvas:html-in-canvas`.
+- **Load.** Run `claude -p --plugin-dir . --output-format stream-json --verbose "Reply with just: ok" > "$RUN/load.jsonl"`. The `init` event's `plugins` contains `html-in-canvas` with the version from `.claude-plugin/plugin.json`, and `skills` contains `html-in-canvas:html-in-canvas`.
 - **Marketplace.** Run it in a subshell, so a throwaway config never replaces your own `CLAUDE_CONFIG_DIR`: `( export CLAUDE_CONFIG_DIR="$(mktemp -d)"; claude plugin marketplace add hokupod/html-in-canvas-skill && claude plugin install html-in-canvas@html-in-canvas && claude plugin list > "$RUN/list.txt"; trash "$CLAUDE_CONFIG_DIR" 2>/dev/null || rm -rf "${CLAUDE_CONFIG_DIR:?}" )`. `list.txt` shows `html-in-canvas@html-in-canvas` at the manifest version and enabled.
 - **Proof.** Save the validate output, `load.jsonl`, and `list.txt` under `$RUN`.
 

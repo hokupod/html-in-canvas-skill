@@ -34,6 +34,7 @@ V="$ROOT/skills/html-in-canvas/scripts/verify.mjs"
 page_ok=1
 if [ -f "$WORK/page.html" ]; then
   node "$V" "$WORK/page.html" --out "$OUT" > "$OUT/verify-native.json" && \
+  node "$V" "$WORK/page.html" --out "$OUT" --dpr 2 > "$OUT/verify-dpr2.json" && \
   node "$V" "$WORK/page.html" --out "$OUT" --unsupported > "$OUT/verify-unsupported.json" && page_ok=0
 fi
 echo "page verified: $([ $page_ok = 0 ] && echo yes || echo no)"

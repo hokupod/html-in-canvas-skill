@@ -30,6 +30,8 @@ const chromePath = [process.env.CHROME_PATH, "/Applications/Google Chrome.app/Co
 const REMOVE = `(() => {
   delete CanvasRenderingContext2D.prototype.drawElementImage;
   delete HTMLCanvasElement.prototype.requestPaint;
+  delete HTMLCanvasElement.prototype.onpaint;
+  if (self.OffscreenCanvasRenderingContext2D) delete OffscreenCanvasRenderingContext2D.prototype.drawElementImage;
   for (const C of [self.WebGLRenderingContext, self.WebGL2RenderingContext]) if (C) delete C.prototype.texElementSubImage2D;
   if (self.GPUQueue) delete GPUQueue.prototype.drawElementImageToTexture;
 })();`;
