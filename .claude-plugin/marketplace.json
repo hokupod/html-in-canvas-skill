@@ -1,0 +1,14 @@
+{
+  "name": "html-in-canvas",
+  "description": "HTML-in-Canvas skill for Claude Code.",
+  "owner": {
+    "name": "hokupod"
+  },
+  "plugins": [
+    {
+      "name": "html-in-canvas",
+      "source": "./",
+      "description": "Skill for building UI with HTML-in-Canvas, with a zero-dependency Chrome checker."
+    }
+  ]
+}

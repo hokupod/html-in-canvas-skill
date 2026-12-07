@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HTML-in-Canvas 2D</title>
+<style>
+  body { margin: 0; font: 16px system-ui, sans-serif; background: #f4f4f5; }
+  #stage { display: block; width: 100%; height: 360px; }
+  .card { width: 260px; padding: 16px; border-radius: 12px; background: #fff; box-shadow: 0 4px 16px #0002; }
+  .card h2 { margin: 0 0 8px; font-size: 18px; }
+</style>
+</head>
+<body>
+<canvas id="stage" content="drawable">
+  <div class="card" id="card" drawable>
+    <h2>Drawn into a canvas</h2>
+    <p>Real DOM: selectable, focusable, in the accessibility tree.</p>
+    <button id="count" type="button">Clicked 0 times</button>
+  </div>
+</canvas>
+<script>
+  const canvas = document.getElementById("stage");
+  const card = document.getElementById("card");
+
+  if (!("drawElementImage" in CanvasRenderingContext2D.prototype)) {
+    // Unsupported browser: canvas children are never painted, so lift them out.
+    // none
+  } else {
+    const ctx = canvas.getContext("2d");
+    let angle = 0;
+
+    // Backing store in device pixels; drawElementImage also draws in device pixels.
+    new ResizeObserver(([entry]) => {
+      const box = entry.devicePixelContentBoxSize?.[0];
+      canvas.width = box ? box.inlineSize : Math.round(entry.contentRect.width * devicePixelRatio);
+      canvas.height = box ? box.blockSize : Math.round(entry.contentRect.height * devicePixelRatio);
+      canvas.requestPaint();
+    }).observe(canvas, { box: "device-pixel-content-box" });
+
+    canvas.addEventListener("paint", () => {
+      ctx.reset();
+      const { width, height } = canvas.getElementImageDefaultSize(card);
+      ctx.translate(canvas.width / 2, canvas.height / 2);
+      ctx.rotate(angle);
+      ctx.drawElementImage(card, -width / 2, -height / 2);
+    });
+
+    let clicks = 0;
+    document.getElementById("count").addEventListener("click", (e) => {
+      e.currentTarget.textContent = `Clicked ${++clicks} times`;
+      angle += Math.PI / 24;
+      // The DOM change repaints the card; the new angle needs an explicit request.
+      canvas.requestPaint();
+    });
+  }
+</script>
+</body>
+</html>

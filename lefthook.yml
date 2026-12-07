@@ -1,0 +1,13 @@
+min_version: 2.2.0
+assert_lefthook_installed: true
+
+pre-commit:
+  jobs:
+    - name: privacy-and-secrets
+      run: python3 -I tools/privacy/check.py pre-commit
+
+pre-push:
+  jobs:
+    - name: privacy-and-secrets
+      run: python3 -I tools/privacy/check.py pre-push
+      use_stdin: true

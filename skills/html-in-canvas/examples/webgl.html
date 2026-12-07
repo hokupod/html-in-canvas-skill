@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HTML-in-Canvas WebGL</title>
+<style>
+  body { margin: 0; font: 16px system-ui, sans-serif; background: #111; color: #eee; }
+  #stage { display: block; width: 100%; height: 360px; }
+  .panel { width: 280px; padding: 16px; border-radius: 12px; background: #2563eb; color: #fff; }
+</style>
+</head>
+<body>
+<canvas id="stage" content="drawable">
+  <div class="panel" id="panel" drawable>
+    <h2>Shader-tinted HTML</h2>
+    <label>Name <input id="name" value="canvas"></label>
+  </div>
+</canvas>
+<script>
+  const canvas = document.getElementById("stage");
+  const panel = document.getElementById("panel");
+  const gl = canvas.getContext("webgl2");
+
+  if (!gl || !("texElementSubImage2D" in WebGL2RenderingContext.prototype)) {
+    canvas.replaceWith(...canvas.children);
+  } else {
+    const vs = `#version 300 es
+      in vec2 pos; uniform vec4 rect; uniform vec2 view; out vec2 uv;
+      void main() {
+        uv = pos;                                   // texture row 0 is the element's top edge
+        vec2 px = rect.xy + pos * rect.zw;          // canvas grid pixels, y down
+        gl_Position = vec4(px / view * 2.0 - 1.0, 0, 1) * vec4(1, -1, 1, 1);
+      }`;
+    const fs = `#version 300 es
+      precision mediump float; in vec2 uv; uniform sampler2D tex; uniform float t; out vec4 color;
+      void main() {
+        vec4 c = texture(tex, uv);
+        color = vec4(c.rgb * (0.85 + 0.15 * sin(uv.x * 12.0 + t)), c.a);
+      }`;
+    const compile = (type, src) => {
+      const s = gl.createShader(type);
+      gl.shaderSource(s, src);
+      gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+      return s;
+    };
+    const prog = gl.createProgram();
+    gl.attachShader(prog, compile(gl.VERTEX_SHADER, vs));
+    gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, fs));
+    gl.linkProgram(prog);
+    gl.useProgram(prog);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW);
+    const loc = gl.getAttribLocation(prog, "pos");
+    gl.enableVertexAttribArray(loc);
+    gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+
+    const tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    let texSize = { width: 0, height: 0 };
+
+    new ResizeObserver(([entry]) => {
+      const box = entry.devicePixelContentBoxSize?.[0];
+      canvas.width = box ? box.inlineSize : Math.round(entry.contentRect.width * devicePixelRatio);
+      canvas.height = box ? box.blockSize : Math.round(entry.contentRect.height * devicePixelRatio);
+      canvas.requestPaint();
+    }).observe(canvas, { box: "device-pixel-content-box" });
+
+    const animate = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    canvas.addEventListener("paint", () => {
+      // Device pixels, and often fractional: round up or the upload fails silently.
+      const raw = canvas.getElementImageDefaultSize(panel);
+      const size = { width: Math.ceil(raw.width), height: Math.ceil(raw.height) };
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      if (size.width !== texSize.width || size.height !== texSize.height) {
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, size.width, size.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+        texSize = size;
+      }
+      gl.texElementSubImage2D(gl.TEXTURE_2D, 0, 0, 0, panel);
+
+      const x = Math.round((canvas.width - size.width) / 2);
+      const y = Math.round((canvas.height - size.height) / 2);
+      gl.viewport(0, 0, canvas.width, canvas.height);
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.uniform4f(gl.getUniformLocation(prog, "rect"), x, y, size.width, size.height);
+      gl.uniform2f(gl.getUniformLocation(prog, "view"), canvas.width, canvas.height);
+      gl.uniform1f(gl.getUniformLocation(prog, "t"), performance.now() / 500);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+      // 3D contexts never sync hit testing on their own. canvasTransform is in CSS pixels.
+      canvas.updateElementGeometry(panel, {
+        canvasTransform: new DOMMatrix().translate(x / devicePixelRatio, y / devicePixelRatio),
+      });
+      if (animate) canvas.requestPaint();   // one paint per frame
+    });
+  }
+</script>
+</body>
+</html>

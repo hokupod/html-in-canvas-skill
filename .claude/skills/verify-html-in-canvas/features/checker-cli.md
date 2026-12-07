@@ -1,0 +1,31 @@
+# Checker CLI
+
+`skills/html-in-canvas/scripts/verify.mjs` is what an agent runs on the pages it writes. It must pass correct pages and reject the common mistakes with a problem message the agent can act on.
+
+## Sub-features
+
+- `chk-pass`: examples pass natively, at DPR 2, and with `--unsupported`.
+- `chk-hit`: a WebGL page without `updateElementGeometry`, or a control covered by an overlay, is rejected.
+- `chk-legacy`: `layoutsubtree` and `ctx.drawElement` are rejected.
+- `chk-fallback`: a page that keeps the canvas without the API is rejected.
+- `chk-blank`: a canvas that renders nothing is rejected. This covers WebGL GL errors and WebGPU validation errors.
+
+## How to get to it (user POV)
+
+- `node skills/html-in-canvas/scripts/verify.mjs <page> --out <dir> [--dpr 2] [--unsupported]`, as SKILL.md's Verify section tells the agent.
+
+## Driving it with check-all.sh
+
+Preconditions:
+
+- Doctor passes and `$RUN` is set.
+
+- **Full regression.** Run `.claude/skills/verify-html-in-canvas/scripts/check-all.sh $RUN/check-all`. It prints 9 `pass  example` lines and 4 `pass  fixture` lines, then exits 0.
+- **Single mode.** Run `node skills/html-in-canvas/scripts/verify.mjs .claude/skills/verify-html-in-canvas/fixtures/legacy.html --out $RUN/legacy`. It exits 1, and `problems` names `layoutsubtree` and `ctx.drawElement()`.
+- **Proof.** `$RUN/check-all/*.json` holds the verify output for each case, and its subdirectories hold the screenshots.
+
+## Gotchas
+
+- `chk-blank` has no committed fixture yet. It was proven once by hand with a page whose texture was allocated too small. Add a fixture before changing the blank detector.
+- The blank check compares the pixels in the canvas region. A canvas that draws only a flat fill counts as blank.
+- The checker doesn't type or click. Pair it with `drive.mjs` for interaction.

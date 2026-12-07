@@ -1,0 +1,7 @@
+.verify-artifacts/
+.DS_Store
+__pycache__/
+# Share project skills; keep other .claude/ files (settings.local.json, etc.) private.
+!.claude/
+.claude/*
+!.claude/skills/

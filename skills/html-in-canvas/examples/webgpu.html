@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HTML-in-Canvas WebGPU</title>
+<style>
+  body { margin: 0; font: 16px system-ui, sans-serif; background: #111; }
+  #stage { display: block; width: 100%; height: 360px; }
+  .badge { width: 240px; padding: 16px; border-radius: 12px; background: #16a34a; color: #fff; }
+</style>
+</head>
+<body>
+<canvas id="stage" content="drawable">
+  <div class="badge" id="badge" drawable>
+    <h2>WebGPU texture</h2>
+    <button type="button">Focusable button</button>
+  </div>
+</canvas>
+<script type="module">
+  const canvas = document.getElementById("stage");
+  const badge = document.getElementById("badge");
+  const supported = "gpu" in navigator && "drawElementImageToTexture" in GPUQueue.prototype;
+  const adapter = supported ? await navigator.gpu.requestAdapter() : null;
+
+  if (!adapter) {
+    canvas.replaceWith(...canvas.children);
+  } else {
+    const device = await adapter.requestDevice();
+    const format = navigator.gpu.getPreferredCanvasFormat();
+    const context = canvas.getContext("webgpu");
+    context.configure({ device, format, alphaMode: "premultiplied" });
+
+    const module = device.createShaderModule({ code: `
+      struct Rect { r: vec4f, view: vec2f };
+      @group(0) @binding(0) var<uniform> u: Rect;
+      @group(0) @binding(1) var samp: sampler;
+      @group(0) @binding(2) var tex: texture_2d<f32>;
+      struct V { @builtin(position) p: vec4f, @location(0) uv: vec2f };
+      @vertex fn vs(@builtin(vertex_index) i: u32) -> V {
+        let q = array(vec2f(0, 0), vec2f(1, 0), vec2f(0, 1), vec2f(1, 1));
+        let px = u.r.xy + q[i] * u.r.zw;
+        return V(vec4f(px / u.view * vec2f(2, -2) + vec2f(-1, 1), 0, 1), q[i]);
+      }
+      @fragment fn fs(v: V) -> @location(0) vec4f { return textureSample(tex, samp, v.uv); }
+    ` });
+    const pipeline = device.createRenderPipeline({
+      layout: "auto",
+      vertex: { module, entryPoint: "vs" },
+      fragment: { module, entryPoint: "fs", targets: [{ format }] },
+      primitive: { topology: "triangle-strip" },
+    });
+    const uniforms = device.createBuffer({ size: 32, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+    const sampler = device.createSampler({ magFilter: "linear", minFilter: "linear" });
+    let texture = null;
+
+    new ResizeObserver(([entry]) => {
+      const box = entry.devicePixelContentBoxSize?.[0];
+      canvas.width = box ? box.inlineSize : Math.round(entry.contentRect.width * devicePixelRatio);
+      canvas.height = box ? box.blockSize : Math.round(entry.contentRect.height * devicePixelRatio);
+      canvas.requestPaint();
+    }).observe(canvas, { box: "device-pixel-content-box" });
+
+    canvas.addEventListener("paint", () => {
+      // Device pixels, and often fractional: round up or the upload fails silently.
+      const raw = canvas.getElementImageDefaultSize(badge);
+      const size = { width: Math.ceil(raw.width), height: Math.ceil(raw.height) };
+      if (!texture || texture.width !== size.width || texture.height !== size.height) {
+        texture?.destroy();
+        texture = device.createTexture({
+          size: [size.width, size.height],
+          format: "rgba8unorm",
+          usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT,
+        });
+      }
+      device.queue.drawElementImageToTexture({ source: badge }, { texture });
+
+      const x = Math.round((canvas.width - size.width) / 2);
+      const y = Math.round((canvas.height - size.height) / 2);
+      device.queue.writeBuffer(uniforms, 0, new Float32Array([x, y, size.width, size.height, canvas.width, canvas.height, 0, 0]));
+      const bind = device.createBindGroup({
+        layout: pipeline.getBindGroupLayout(0),
+        entries: [
+          { binding: 0, resource: { buffer: uniforms } },
+          { binding: 1, resource: sampler },
+          { binding: 2, resource: texture.createView() },
+        ],
+      });
+      const encoder = device.createCommandEncoder();
+      const pass = encoder.beginRenderPass({
+        colorAttachments: [{ view: context.getCurrentTexture().createView(), loadOp: "clear", storeOp: "store", clearValue: [0, 0, 0, 0] }],
+      });
+      pass.setPipeline(pipeline);
+      pass.setBindGroup(0, bind);
+      pass.draw(4);
+      pass.end();
+      device.queue.submit([encoder.finish()]);
+
+      canvas.updateElementGeometry(badge, {
+        canvasTransform: new DOMMatrix().translate(x / devicePixelRatio, y / devicePixelRatio),
+      });
+    });
+  }
+</script>
+</body>
+</html>
