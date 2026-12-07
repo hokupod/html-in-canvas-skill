@@ -1,0 +1,66 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  privacy:
+    name: Privacy and secrets (Bearer + PII guard)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install Bearer 2.1.3 (checksum pinned)
+        env:
+          BEARER_VERSION: 2.1.3
+          BEARER_SHA256: 974d4ad7bb71bc578675684d444e345e8fbad91c85557aac035406ef5cc04c68
+        run: |
+          tarball="bearer_${BEARER_VERSION}_linux_amd64.tar.gz"
+          curl -fsSL -o "$RUNNER_TEMP/$tarball" "https://github.com/Bearer/bearer/releases/download/v${BEARER_VERSION}/${tarball}"
+          echo "${BEARER_SHA256}  $RUNNER_TEMP/$tarball" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/bearer"
+          tar -xzf "$RUNNER_TEMP/$tarball" -C "$RUNNER_TEMP/bearer"
+          echo "$RUNNER_TEMP/bearer" >> "$GITHUB_PATH"
+      - name: Scan pushed tree and commit metadata
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+        run: python3 -I tools/privacy/check.py range "$BASE" "$HEAD"
+
+  checks:
+    name: Plugin manifests and checker regression
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Toolchain
+        run: |
+          node --version
+          google-chrome --version
+      - name: Manifests parse
+        run: python3 -I -c 'import json,sys; [json.load(open(p)) for p in sys.argv[1:]]' .claude-plugin/plugin.json .claude-plugin/marketplace.json
+      - name: Examples pass and broken fixtures fail
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: .claude/skills/verify-html-in-canvas/scripts/check-all.sh "$RUNNER_TEMP/evidence"
+      - name: Upload evidence
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: evidence
+          path: ${{ runner.temp }}/evidence
+          retention-days: 7

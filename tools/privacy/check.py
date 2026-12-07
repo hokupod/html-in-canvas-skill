@@ -4,6 +4,7 @@
 pre-commit: scans the staged blobs (not the worktree) and the identity the commit will carry.
 pre-push:   scans the tree of every pushed ref and the metadata of every outgoing commit
             (reads lefthook/git pre-push stdin).
+range:      CI form of pre-push for BASE..HEAD (whole history when BASE is empty or zeros).
 
 Each scan runs Bearer (SAST + secrets) on a normalized export, then a literal PII guard
 for what Bearer does not cover: hard-coded e-mail addresses, home/temp paths, and
@@ -116,31 +117,43 @@ def pre_commit():
     return problems
 
 
+def scan_push(head, commits):
+    """The tree at head plus the metadata of each outgoing commit."""
+
+    def export(t):
+        # bearer:disable python_lang_os_command_injection
+        archive = subprocess.run(["git", "archive", head], capture_output=True, check=True, cwd=ROOT).stdout
+        # bearer:disable python_lang_os_command_injection
+        subprocess.run(["tar", "-x", "-C", t], input=archive, check=True)
+
+    problems = scan_tree(export)
+    for sha in commits:
+        meta = git("show", "-s", "--format=%an <%ae>%n%cn <%ce>%n%B", sha)
+        author, committer, body = meta.split("\n", 2)
+        for label, ident in (("author", author), ("committer", committer)):
+            p = identity_problem(label, ident)
+            if p:
+                problems.append(f"commit {sha[:8]}: {p}")
+        if any(not ALLOWED_EMAIL.search(m.group(0)) for m in EMAIL.finditer(body)) or any(rx.search(body) for _, rx in PATHS):
+            problems.append(f"commit {sha[:8]}: pii in commit message")
+    return problems
+
+
 def pre_push(stdin):
     problems = []
     for line in stdin.splitlines():
         parts = line.split()
         if len(parts) != 4 or parts[1] == ZERO:
             continue
-        local_sha = parts[1]
-
-        def export(t, sha=local_sha):
-            # bearer:disable python_lang_os_command_injection
-            archive = subprocess.run(["git", "archive", sha], capture_output=True, check=True, cwd=ROOT).stdout
-            # bearer:disable python_lang_os_command_injection
-            subprocess.run(["tar", "-x", "-C", t], input=archive, check=True)
-
-        problems += [f"{parts[2]}: {p}" for p in scan_tree(export)]
-        for sha in git("rev-list", local_sha, "--not", "--remotes").split():
-            meta = git("show", "-s", "--format=%an <%ae>%n%cn <%ce>%n%B", sha)
-            author, committer, body = meta.split("\n", 2)
-            for label, ident in (("author", author), ("committer", committer)):
-                p = identity_problem(label, ident)
-                if p:
-                    problems.append(f"commit {sha[:8]}: {p}")
-            if any(not ALLOWED_EMAIL.search(m.group(0)) for m in EMAIL.finditer(body)) or any(rx.search(body) for _, rx in PATHS):
-                problems.append(f"commit {sha[:8]}: pii in commit message")
+        commits = git("rev-list", parts[1], "--not", "--remotes").split()
+        problems += [f"{parts[2]}: {p}" for p in scan_push(parts[1], commits)]
     return problems
+
+
+def ci_range(base, head):
+    """CI: base is the PR base or the previous push tip; empty or all-zero means the whole history."""
+    rev = [head] if not base or base == ZERO else [f"{base}..{head}"]
+    return scan_push(head, git("rev-list", *rev).split())
 
 
 def main():
@@ -149,8 +162,10 @@ def main():
         problems = pre_commit()
     elif mode == "pre-push":
         problems = pre_push(sys.stdin.read())
+    elif mode == "range" and len(sys.argv) in (3, 4):
+        problems = ci_range(sys.argv[2] if len(sys.argv) == 4 else "", sys.argv[-1])
     else:
-        print("usage: check.py pre-commit | pre-push < refs", file=sys.stderr)
+        print("usage: check.py pre-commit | pre-push < refs | range [BASE] HEAD", file=sys.stderr)
         return 2
     for p in problems:
         print(f"privacy-check: {p}", file=sys.stderr)
