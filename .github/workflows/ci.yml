@@ -56,6 +56,8 @@ jobs:
       - name: Examples pass and broken fixtures fail
         env:
           CHROME_PATH: /usr/bin/google-chrome
+          HIC_REQUIRE_NATIVE: "1"
+          HIC_CHROME_FLAGS: --enable-unsafe-webgpu --enable-features=Vulkan --use-vulkan=swiftshader --use-webgpu-adapter=swiftshader --use-angle=swiftshader
         run: .claude/skills/verify-html-in-canvas/scripts/check-all.sh "$RUNNER_TEMP/evidence"
       - name: Upload evidence
         if: failure()
