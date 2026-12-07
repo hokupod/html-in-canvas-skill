@@ -30,5 +30,6 @@ Preconditions:
 
 - `chk-blank` has no committed fixture yet. It was proven once by hand with a page whose texture was allocated too small. Add a fixture before changing the blank detector.
 - The blank check compares the pixels in the canvas region. A canvas that draws only a flat fill counts as blank.
+- The fixtures need the native 2D/WebGL API. If one falls back, `check-all.sh` reports it as "not tested", not as rejected. Run doctor.
 - The checker doesn't type or click. Pair it with `drive.mjs` for interaction.
 - Without `HIC_REQUIRE_NATIVE=1`, a machine lacking an API (Linux without the WebGPU flags) still exits 0, with "fell back: the native API was NOT exercised" on those lines. Read the lines, not just the exit code.

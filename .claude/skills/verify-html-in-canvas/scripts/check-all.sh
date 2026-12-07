@@ -32,7 +32,11 @@ done
 
 expect_reject() { # fixture, mode, problem substring
   local tag="fixture-$1"
-  if node "$V" "$HERE/fixtures/$1.html" $2 --out "$OUT/$tag" > "$OUT/$tag.json" 2>&1; then
+  node "$V" "$HERE/fixtures/$1.html" $2 --out "$OUT/$tag" > "$OUT/$tag.json" 2>&1
+  local rc=$?
+  if [ "$2" != "--unsupported" ] && grep -q '"fellBack": true' "$OUT/$tag.json"; then
+    echo "FAIL  fixture $1 not tested: the page fell back because this Chrome lacks the native API (see doctor)"; fail=1
+  elif [ $rc = 0 ]; then
     echo "FAIL  fixture $1 was accepted"; fail=1
   elif grep -q "$3" "$OUT/$tag.json"; then
     echo "pass  fixture $1 rejected: $3"

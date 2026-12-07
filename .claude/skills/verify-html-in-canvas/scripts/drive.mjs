@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Drive an HTML-in-Canvas page with real CDP input and record evidence.
 // Usage: node drive.mjs <file-or-url> --out DIR [--dpr N] [--unsupported] -- <step>...
+// Env: CHROME_PATH, HIC_CHROME_FLAGS (extra Chrome flags, as for verify.mjs).
 // Steps: click <selector> | type <text> | key <Key> | wait <ms> | expect <js-expr> | shot <name> | aria <name>
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -38,7 +39,9 @@ const profile = mkdtempSync(join(tmpdir(), "hic-drive-"));
 const chrome = spawn(chromePath, [
   `--user-data-dir=${profile}`, "--remote-debugging-port=0", "--no-first-run", "--no-default-browser-check",
   "--headless=new", "--window-size=1280,900", `--force-device-scale-factor=${dpr}`,
-  "--enable-unsafe-swiftshader", "--allow-file-access-from-files", "about:blank",
+  "--enable-unsafe-swiftshader", "--allow-file-access-from-files",
+  ...(process.env.HIC_CHROME_FLAGS || "").split(/\s+/).filter(Boolean),
+  "about:blank",
 ], { stdio: "ignore" });
 
 const log = { url, dpr, mode: unsupported ? "unsupported-simulated" : "native", steps: [], exceptions: [] };

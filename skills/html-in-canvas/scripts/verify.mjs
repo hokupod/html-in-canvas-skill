@@ -125,8 +125,9 @@ const REPORT = `(() => {
     drawableCanvases: drawableCanvases.length,
     canvasesWithDrawableChildrenButNoContentAttr: canvases.filter(
       (c) => c.getAttribute("content") !== "drawable" && c.querySelector("[drawable]")).length,
-    // The page took its own fallback path, so the native API was not exercised.
-    fellBack: drawableCanvases.length === 0 && !!document.querySelector("[drawable]"),
+    // The page lifted its drawables out of the canvas (its own fallback path), so the native API
+    // was not exercised. Drawables still inside a canvas without content="drawable" are a mistake, not this.
+    fellBack: drawableCanvases.length === 0 && !!document.querySelector("[drawable]") && !document.querySelector("canvas [drawable]"),
     // With a live drawable canvas, a [drawable] outside it is misplaced and renders as plain DOM.
     misplacedDrawables: drawableCanvases.length
       ? [...document.querySelectorAll("[drawable]")].filter((el) => !el.parentElement?.closest("canvas")).length

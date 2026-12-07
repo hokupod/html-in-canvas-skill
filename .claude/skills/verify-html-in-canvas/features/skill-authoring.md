@@ -30,4 +30,4 @@ Preconditions:
 - `--allowedTools` limits Bash to `node` and `ls`. A page that needs a dev server can't be produced in this harness.
 - The user's global CLAUDE.md and other plugins load too, so a run reflects this machine, not a clean install. Note that in the report.
 - `verify-unsupported.json` is written only when the native check passed.
-- The script needs `timeout` (GNU coreutils), which stock macOS lacks. Doctor checks for it.
+- The script needs `timeout` or `gtimeout` (GNU coreutils), which stock macOS lacks. Doctor checks for it.

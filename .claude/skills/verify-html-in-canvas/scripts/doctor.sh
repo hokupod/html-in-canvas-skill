@@ -6,7 +6,8 @@ fail=0
 ok()  { printf 'ok    %s\n' "$1"; }
 bad() { printf 'FAIL  %s\n' "$1"; fail=1; }
 
-command -v timeout >/dev/null && ok "timeout (coreutils)" || bad "timeout not found; brew install coreutils"
+TIMEOUT=$(command -v timeout || command -v gtimeout || true)
+[ -n "$TIMEOUT" ] && ok "timeout: $(basename "$TIMEOUT")" || bad "timeout/gtimeout not found; brew install coreutils"
 
 node_major=$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0)
 [ "$node_major" -ge 22 ] && ok "node $(node --version) (>=22, global WebSocket)" || bad "node >= 22 required (found ${node_major})"
@@ -27,7 +28,7 @@ for f in .claude-plugin/plugin.json .claude-plugin/marketplace.json .claude-plug
 done
 
 if command -v claude >/dev/null; then
-  v=$(cd "$ROOT" && timeout 120 claude plugin validate . 2>&1)
+  v=$(cd "$ROOT" && "${TIMEOUT:-timeout}" 120 claude plugin validate . 2>&1)
   if echo "$v" | grep -q 'Validation passed' && ! echo "$v" | grep -q '⚠'; then ok "claude plugin validate (no warnings)"; else bad "claude plugin validate (failed or warned)"; fi
 else
   bad "claude CLI not on PATH"

@@ -8,10 +8,10 @@ on:
 permissions:
   contents: read
 
+# A push run checks only before..sha, so it must never be cancelled or replaced while pending:
+# give each push its own group. A PR run always checks base..head, so a newer one covers everything.
 concurrency:
-  group: ci-${{ github.ref }}
-  # A push run checks only before..sha, so cancelling one would leave its commits unchecked.
-  # A PR run always checks base..head, so a newer one covers everything.
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
