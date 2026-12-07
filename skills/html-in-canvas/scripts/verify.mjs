@@ -127,6 +127,10 @@ const REPORT = `(() => {
       (c) => c.getAttribute("content") !== "drawable" && c.querySelector("[drawable]")).length,
     // The page took its own fallback path, so the native API was not exercised.
     fellBack: drawableCanvases.length === 0 && !!document.querySelector("[drawable]"),
+    // With a live drawable canvas, a [drawable] outside it is misplaced and renders as plain DOM.
+    misplacedDrawables: drawableCanvases.length
+      ? [...document.querySelectorAll("[drawable]")].filter((el) => !el.parentElement?.closest("canvas")).length
+      : 0,
     legacyLayoutsubtreeInDom: document.querySelectorAll("[layoutsubtree]").length,
     ...window.__hic,
   };
@@ -266,6 +270,7 @@ async function main() {
       ...(report.legacyLayoutsubtreeInDom ? ["`layoutsubtree` attribute in DOM (legacy, ignored)"] : []),
       ...(unsupported && report.drawableCanvases ? ["<canvas content=\"drawable\"> still in DOM without support: its children are invisible (no fallback)"] : []),
       ...(report.canvasesWithDrawableChildrenButNoContentAttr ? ["canvas has [drawable] children but no content=\"drawable\""] : []),
+      ...(report.misplacedDrawables ? [`${report.misplacedDrawables} [drawable] element(s) outside any <canvas content="drawable">`] : []),
       ...(!unsupported && report.notHitTestable.length ? [`control not hit-testable at its center (missing updateElementGeometry, misplaced, or covered): ${report.notHitTestable.join(", ")}`] : []),
       ...(!unsupported && blankCanvases.length ? [`canvas looks blank in the screenshot: ${blankCanvases.join(", ")}`] : []),
       ...(!unsupported && report.drawableCanvases && totalCalls === 0 ? ["no drawElementImage/texElementSubImage2D/drawElementImageToTexture call happened"] : []),

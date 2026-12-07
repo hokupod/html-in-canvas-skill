@@ -10,7 +10,9 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # A push run checks only before..sha, so cancelling one would leave its commits unchecked.
+  # A PR run always checks base..head, so a newer one covers everything.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   privacy:

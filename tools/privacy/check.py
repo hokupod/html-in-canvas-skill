@@ -152,8 +152,16 @@ def pre_push(stdin):
 
 
 def ci_range(base, head):
-    """CI: base is the PR base or the previous push tip; empty or all-zero means the whole history."""
-    rev = [head] if not base or base == ZERO else [f"{base}..{head}"]
+    """CI: base is the PR base or the previous push tip. Empty, all-zero, or not fetched
+    (the old tip after a force-push) scans the whole history instead of skipping."""
+    known = False
+    if re.fullmatch(r"[0-9a-f]{40}", base or "") and base != ZERO:
+        try:
+            git("cat-file", "-e", f"{base}^{{commit}}")
+            known = True
+        except subprocess.CalledProcessError:
+            pass
+    rev = [f"{base}..{head}"] if known else [head]
     return scan_push(head, git("rev-list", *rev).split())
 
 

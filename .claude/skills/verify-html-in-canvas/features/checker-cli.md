@@ -8,6 +8,7 @@
 - `chk-hit`: a WebGL page without `updateElementGeometry`, or a control covered by an overlay, is rejected.
 - `chk-legacy`: `layoutsubtree`, `ctx.drawElement`, `texElementImage2D`, and `copyElementImageToTexture` are rejected.
 - `chk-fallback`: a page that keeps the canvas without the API is rejected.
+- `chk-misplaced`: a `[drawable]` outside the canvas, on a page whose drawable canvas is live, is rejected.
 - `chk-blank`: a canvas that renders nothing is rejected ("canvas looks blank"). A GL error or WebGPU validation error behind it is reported separately as "API call failed".
 
 ## How to get to it (user POV)
@@ -20,8 +21,8 @@ Preconditions:
 
 - Doctor passes and `$RUN` is set.
 
-- **Full regression.** Run `.claude/skills/verify-html-in-canvas/scripts/check-all.sh $RUN/check-all`. It prints 9 `pass  example` lines and 4 `pass  fixture` lines, then exits 0.
-- **Native required.** Run `HIC_REQUIRE_NATIVE=1 .claude/skills/verify-html-in-canvas/scripts/check-all.sh $RUN/native`. On a machine with all three APIs it prints the same 13 `pass` lines with no "fell back" note and exits 0.
+- **Full regression.** Run `.claude/skills/verify-html-in-canvas/scripts/check-all.sh $RUN/check-all`. It prints 9 `pass  example` lines and 5 `pass  fixture` lines, then exits 0.
+- **Native required.** Run `HIC_REQUIRE_NATIVE=1 .claude/skills/verify-html-in-canvas/scripts/check-all.sh $RUN/native`. On a machine with all three APIs it prints the same 14 `pass` lines with no "fell back" note and exits 0.
 - **Single mode.** Run `node skills/html-in-canvas/scripts/verify.mjs .claude/skills/verify-html-in-canvas/fixtures/legacy.html --out $RUN/legacy`. It exits 1, and `problems` names `layoutsubtree` and `ctx.drawElement()`.
 - **Proof.** `$RUN/check-all/*.json` holds the verify output for each case, and its subdirectories hold the screenshots.
 

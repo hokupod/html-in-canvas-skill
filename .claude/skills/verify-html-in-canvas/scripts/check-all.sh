@@ -44,4 +44,5 @@ expect_reject no-geom     "--dpr 1"       "not hit-testable"
 expect_reject legacy      "--dpr 1"       "legacy API in source"
 expect_reject no-fallback "--unsupported" "no fallback"
 expect_reject covered     "--dpr 1"       "#count"
+expect_reject misplaced   "--dpr 1"       "outside any <canvas"
 exit $fail
