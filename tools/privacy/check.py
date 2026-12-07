@@ -21,7 +21,8 @@ import tempfile
 ROOT = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True, check=True).stdout.strip()
 ZERO = "0" * 40
 
-ALLOWED_EMAIL = re.compile(r"@(users\.noreply\.github\.com|example\.(com|org|net))$", re.I)
+# GitHub noreply users, GitHub's own committer for web merges, and RFC 2606 example domains.
+ALLOWED_EMAIL = re.compile(r"(@users\.noreply\.github\.com|^noreply@github\.com|@example\.(com|org|net))$", re.I)
 EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}")
 PATHS = [
     ("home-path", re.compile(r"/Users/(?!<|\$|\{)[A-Za-z0-9._-]+|/home/(?!<|\$|\{)[A-Za-z0-9._-]+|[A-Za-z]:\\Users\\[A-Za-z0-9._-]+")),
