@@ -4,15 +4,15 @@
 
 ## Sub-features
 
-- `chk-pass`: examples pass natively, at DPR 2, and with `--unsupported`.
+- `chk-pass`: examples pass natively, at DPR 2, and with `--unsupported`. A native run that fell back is flagged as not exercised.
 - `chk-hit`: a WebGL page without `updateElementGeometry`, or a control covered by an overlay, is rejected.
-- `chk-legacy`: `layoutsubtree` and `ctx.drawElement` are rejected.
+- `chk-legacy`: `layoutsubtree`, `ctx.drawElement`, `texElementImage2D`, and `copyElementImageToTexture` are rejected.
 - `chk-fallback`: a page that keeps the canvas without the API is rejected.
-- `chk-blank`: a canvas that renders nothing is rejected. This covers WebGL GL errors and WebGPU validation errors.
+- `chk-blank`: a canvas that renders nothing is rejected ("canvas looks blank"). A GL error or WebGPU validation error behind it is reported separately as "API call failed".
 
 ## How to get to it (user POV)
 
-- `node skills/html-in-canvas/scripts/verify.mjs <page> --out <dir> [--dpr 2] [--unsupported]`, as SKILL.md's Verify section tells the agent.
+- `node skills/html-in-canvas/scripts/verify.mjs <page> --out <dir> [--dpr 2] [--unsupported] [--wait MS] [--headed] [--chrome PATH]`, as SKILL.md's Verify section tells the agent. `CHROME_PATH` and `HIC_CHROME_FLAGS` are read from the environment.
 
 ## Driving it with check-all.sh
 
@@ -21,6 +21,7 @@ Preconditions:
 - Doctor passes and `$RUN` is set.
 
 - **Full regression.** Run `.claude/skills/verify-html-in-canvas/scripts/check-all.sh $RUN/check-all`. It prints 9 `pass  example` lines and 4 `pass  fixture` lines, then exits 0.
+- **Native required.** Run `HIC_REQUIRE_NATIVE=1 .claude/skills/verify-html-in-canvas/scripts/check-all.sh $RUN/native`. On a machine with all three APIs it prints the same 13 `pass` lines with no "fell back" note and exits 0.
 - **Single mode.** Run `node skills/html-in-canvas/scripts/verify.mjs .claude/skills/verify-html-in-canvas/fixtures/legacy.html --out $RUN/legacy`. It exits 1, and `problems` names `layoutsubtree` and `ctx.drawElement()`.
 - **Proof.** `$RUN/check-all/*.json` holds the verify output for each case, and its subdirectories hold the screenshots.
 
@@ -29,3 +30,4 @@ Preconditions:
 - `chk-blank` has no committed fixture yet. It was proven once by hand with a page whose texture was allocated too small. Add a fixture before changing the blank detector.
 - The blank check compares the pixels in the canvas region. A canvas that draws only a flat fill counts as blank.
 - The checker doesn't type or click. Pair it with `drive.mjs` for interaction.
+- Without `HIC_REQUIRE_NATIVE=1`, a machine lacking an API (Linux without the WebGPU flags) still exits 0, with "fell back: the native API was NOT exercised" on those lines. Read the lines, not just the exit code.

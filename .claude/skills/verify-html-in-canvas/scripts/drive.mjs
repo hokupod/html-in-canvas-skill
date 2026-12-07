@@ -94,8 +94,13 @@ try {
       } else if (cmd === "type") {
         await s("Input.insertText", { text: arg });
       } else if (cmd === "key") {
-        await s("Input.dispatchKeyEvent", { type: "keyDown", key: arg, code: arg });
-        await s("Input.dispatchKeyEvent", { type: "keyUp", key: arg, code: arg });
+        // Chrome runs editing commands (caret moves, Enter, Backspace) only with a virtual key code.
+        const vk = { Backspace: 8, Tab: 9, Enter: 13, Escape: 27, Space: 32, End: 35, Home: 36,
+          ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, Delete: 46 }[arg];
+        if (vk === undefined) throw new Error(`unsupported key ${arg}; use type for text`);
+        const ev = { key: arg, code: arg, windowsVirtualKeyCode: vk, nativeVirtualKeyCode: vk };
+        await s("Input.dispatchKeyEvent", { type: "rawKeyDown", ...ev });
+        await s("Input.dispatchKeyEvent", { type: "keyUp", ...ev });
       } else if (cmd === "wait") {
         await sleep(Number(arg));
       } else if (cmd === "expect") {

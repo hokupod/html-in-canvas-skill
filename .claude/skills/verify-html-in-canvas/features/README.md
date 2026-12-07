@@ -12,13 +12,13 @@ This directory is the maintained source for verifying what users of the html-in-
 ## Driving conventions
 
 - `H=.claude/skills/verify-html-in-canvas/scripts` and `E=skills/html-in-canvas/examples`.
-- Drive pages through `node $H/drive.mjs`. Select by `id`, never by coordinates.
+- Drive pages through `node $H/drive.mjs`. Select by `id` or a selector scoped under one, never by coordinates.
 - Pair every action with an `expect` on the resulting state.
 - Run each page natively, at `--dpr 2`, and with `--unsupported`.
 
 ## Proof and skip reporting
 
-- UI proof is a `drive.json` with all steps `ok`, plus screenshots before and after the action.
+- UI proof is a `drive.json` whose top-level `ok` is true and whose steps have no `error`, plus screenshots before and after the action.
 - Checker proof is the per-mode verify JSON.
 - Skill proof is `transcript.jsonl` showing the `Skill` call, plus the verify JSON of the generated page.
 - `--unsupported` is a simulation. Never report it as tested in Firefox or Safari.
@@ -29,4 +29,4 @@ This directory is the maintained source for verifying what users of the html-in-
 - [Example pages](./example-pages.md): 2D, WebGL, and WebGPU pages render, take real input, and fall back.
 - [Checker CLI](./checker-cli.md): verify.mjs accepts correct pages and rejects each broken fixture.
 - [Skill-guided authoring](./skill-authoring.md): the skill registers, triggers, and steers Claude to a passing page.
-- [Plugin install](./plugin-install.md): the manifest validates and the marketplace entry resolves.
+- [Plugin install](./plugin-install.md): the manifest validates, `--plugin-dir` loads it, and the GitHub marketplace installs it.

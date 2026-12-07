@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Headless Claude Code with only this plugin's checkout loaded: does the skill register, trigger, and yield a page verify.mjs accepts?
+# Headless Claude Code with this checkout added via --plugin-dir (the user's own config and plugins load too):
+# does the skill register, trigger, and yield a page verify.mjs accepts?
 # Usage: skill-e2e.sh EVIDENCE_DIR [prompt]
 set -u
 ROOT="$(cd "$(dirname "$0")/../../../.." && pwd)"
